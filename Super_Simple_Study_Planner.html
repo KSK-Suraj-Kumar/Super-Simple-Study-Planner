@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Super Simple Study Planner — Canva Code</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: linear-gradient(135deg, #1e3a8a 0%, #6d28d9 100%);
+    }
+    .card { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    .ring-focus { box-shadow: 0 0 0 3px rgba(56,189,248,0.35) !important; outline: none; }
+    .scroll-slim::-webkit-scrollbar { height: 8px; width: 8px; }
+    .scroll-slim::-webkit-scrollbar-track { background: transparent; }
+    .scroll-slim::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.28); border-radius: 999px; }
+  </style>
+</head>
+<body class="antialiased text-white">
+  <div class="max-w-5xl mx-auto px-6 py-8">
+    <!-- Header -->
+    <header class="mb-6">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-cyan-400/20 border border-cyan-300/30 grid place-items-center text-cyan-200">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <path d="M4 6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v12l-3-2H6a2 2 0 0 1-2-2V6Z" stroke="currentColor" stroke-width="1.6" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-2xl font-bold">Super Simple Study Planner</h1>
+            <p class="text-cyan-100/90 text-sm">Add tasks, set a reminder, mark done. Saved on your device.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="clearBtn" class="px-3 py-2 rounded-lg bg-rose-500/90 hover:bg-rose-500 text-sm">Clear All</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left: Form (very simple) -->
+      <aside class="lg:col-span-4">
+        <div class="card rounded-2xl p-5">
+          <h2 id="formTitle" class="font-semibold mb-3">Add Task</h2>
+          <form id="taskForm" class="space-y-4">
+            <input type="hidden" id="taskId" />
+            <div>
+              <label for="title" class="block text-sm mb-1">Title</label>
+              <input id="title" required placeholder="e.g., Revise Algebra" class="w-full bg-white text-slate-900 rounded-lg px-3 py-2 focus:ring-focus" />
+            </div>
+            <div>
+              <label for="due" class="block text-sm mb-1">Due date & time (optional)</label>
+              <input id="due" type="datetime-local" class="w-full bg-white text-slate-900 rounded-lg px-3 py-2 focus:ring-focus" />
+            </div>
+            <div>
+              <label for="reminder" class="block text-sm mb-1">Reminder</label>
+              <select id="reminder" class="w-full bg-white text-slate-900 rounded-lg px-3 py-2 focus:ring-focus">
+                <option value="0">None</option>
+                <option value="5">5 minutes before</option>
+                <option value="10">10 minutes before</option>
+                <option value="15">15 minutes before</option>
+                <option value="30">30 minutes before</option>
+                <option value="60">1 hour before</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-3">
+              <button type="submit" class="px-4 py-2 rounded-lg bg-cyan-400 text-slate-900 font-semibold hover:bg-cyan-300">Save</button>
+              <button id="resetBtn" type="button" class="px-4 py-2 rounded-lg bg-white/20 hover:bg-white/30">Reset</button>
+              <button id="cancelEdit" type="button" class="px-4 py-2 rounded-lg bg-white/20 hover:bg-white/30 hidden">Cancel edit</button>
+            </div>
+            <p class="text-xs text-white/90">Reminders show while this page is open.</p>
+          </form>
+        </div>
+      </aside>
+
+      <!-- Right: Controls + List + Timeline -->
+      <section class="lg:col-span-8 space-y-6">
+        <!-- Filters -->
+        <div class="card rounded-2xl p-4">
+          <div class="flex items-center gap-2">
+            <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-sm">All</button>
+            <button data-filter="active" class="filter-btn px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-sm">Active</button>
+            <button data-filter="done" class="filter-btn px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-sm">Done</button>
+          </div>
+        </div>
+
+        <!-- Task List -->
+        <div class="card rounded-2xl p-2">
+          <ul id="taskList" class="divide-y divide-white/10"></ul>
+          <div id="emptyState" class="hidden p-8 text-center text-white/90">No tasks yet. Add one on the left!</div>
+        </div>
+
+        <!-- Very simple Timeline (7 days) -->
+        <div class="card rounded-2xl p-4 overflow-x-auto scroll-slim">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-semibold">Timeline (next 7 days)</h3>
+            <p class="text-white/80 text-xs">Click an item to edit</p>
+          </div>
+          <div id="timeline" class="grid grid-cols-7 gap-2 min-w-[840px]">
+            <!-- Filled by JS -->
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Reminder Bar -->
+  <div id="reminderBar" class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[min(600px,92%)] hidden z-50">
+    <div class="rounded-xl bg-cyan-100 text-slate-900 border border-cyan-300 px-4 py-3">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex-1">
+          <div class="font-semibold" id="reminderText">Reminder</div>
+          <div class="text-sm" id="reminderSub"></div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="reminderDone" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-white hover:bg-emerald-400 text-sm">Done</button>
+          <button id="reminderSnooze" class="px-3 py-1.5 rounded-lg bg-white/30 hover:bg-white/50 text-sm">Snooze 5m</button>
+          <button id="reminderClose" class="px-3 py-1.5 rounded-lg bg-white/30 hover:bg-white/50 text-sm">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Helpers
+    const $ = (s, r=document) => r.querySelector(s);
+    const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+    const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const toIsoLocal = (d) => {
+      if (!d) return '';
+      const p = (n)=>String(n).padStart(2,'0');
+      return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+    };
+
+    // State
+    const STORAGE_KEY = 'super-simple-planner-v1';
+    const state = { tasks: [], filter: 'all', editingId: null, activeReminderId: null };
+
+    // Load/Save
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          state.tasks = saved.tasks || [];
+        } else {
+          // Small sample to show usage
+          const now = new Date();
+          const a = new Date(now); a.setHours(a.getHours()+3);
+          const b = new Date(now); b.setDate(b.getDate()+1); b.setHours(18,0,0,0);
+          state.tasks = [
+            { id: uid(), title: "Revise Algebra", due: a.toISOString(), reminderMins: 10, done: false, reminderNextAt: null, reminderDismissed: false, createdAt: Date.now() },
+            { id: uid(), title: "Read History notes", due: b.toISOString(), reminderMins: 30, done: false, reminderNextAt: null, reminderDismissed: false, createdAt: Date.now() }
+          ];
+          persist();
+        }
+      } catch { state.tasks = []; }
+    }
+    function persist() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks: state.tasks }));
+    }
+
+    // Render
+    function render() {
+      renderList();
+      renderTimeline();
+      highlightFilter();
+    }
+
+    function getVisibleTasks() {
+      if (state.filter === 'active') return state.tasks.filter(t => !t.done);
+      if (state.filter === 'done') return state.tasks.filter(t => t.done);
+      return [...state.tasks];
+    }
+
+    function renderList() {
+      const ul = $('#taskList');
+      ul.innerHTML = '';
+      const list = getVisibleTasks().sort((a,b) => {
+        const ad = a.due ? new Date(a.due).getTime() : Infinity;
+        const bd = b.due ? new Date(b.due).getTime() : Infinity;
+        return ad - bd;
+      });
+      if (list.length === 0) { $('#emptyState').classList.remove('hidden'); return; }
+      $('#emptyState').classList.add('hidden');
+
+      for (const t of list) {
+        const li = document.createElement('li');
+        li.className = "p-4 hover:bg-white/10 transition-colors";
+        const dueText = t.due ? new Date(t.due).toLocaleString([], { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) : 'No due date';
+        const overdue = t.due ? (new Date(t.due).getTime() < Date.now() && !t.done) : false;
+        li.innerHTML = `
+          <div class="flex items-start justify-between gap-4">
+            <label class="flex items-center gap-3 min-w-0">
+              <input type="checkbox" data-action="toggle" data-id="${t.id}" ${t.done?'checked':''} class="w-5 h-5 rounded border-white/60 bg-white/90 text-cyan-500">
+              <span class="truncate ${t.done?'line-through opacity-70':''}">${escapeHtml(t.title)}</span>
+            </label>
+            <div class="text-right">
+              <div class="text-xs ${overdue?'text-rose-200':'text-white/80'}">${dueText}</div>
+              <div class="flex items-center gap-2 justify-end mt-2">
+                <button data-action="edit" data-id="${t.id}" class="px-2.5 py-1.5 rounded bg-white/20 hover:bg-white/30 text-xs">Edit</button>
+                <button data-action="delete" data-id="${t.id}" class="px-2.5 py-1.5 rounded bg-rose-500/90 hover:bg-rose-500 text-xs">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+        ul.appendChild(li);
+      }
+    }
+
+    // Timeline
+    function renderTimeline() {
+      const root = $('#timeline');
+      root.innerHTML = '';
+      const start = startOfDay(new Date());
+      for (let i=0;i<7;i++) {
+        const day = new Date(start); day.setDate(start.getDate()+i);
+        const col = document.createElement('div');
+        col.className = "bg-white/10 rounded-xl p-3 min-w-[120px] border border-white/20";
+        const head = document.createElement('div');
+        head.className = "flex items-baseline justify-between mb-2";
+        head.innerHTML = `
+          <div class="font-semibold">${day.toLocaleDateString([], { weekday:'short' })}</div>
+          <div class="text-xs text-white/80">${day.getDate()} ${day.toLocaleDateString([], { month:'short' })}</div>
+        `;
+        col.appendChild(head);
+
+        const list = document.createElement('div');
+        list.className = "flex flex-col gap-2";
+        const items = state.tasks
+          .filter(t => t.due)
+          .filter(t => {
+            const d = new Date(t.due);
+            return d.getFullYear()===day.getFullYear() && d.getMonth()===day.getMonth() && d.getDate()===day.getDate();
+          })
+          .sort((a,b) => new Date(a.due)-new Date(b.due));
+
+        if (items.length === 0) {
+          const none = document.createElement('div');
+          none.className = "text-xs text-white/70 italic";
+          none.textContent = "No tasks";
+          list.appendChild(none);
+        } else {
+          items.forEach(t => {
+            const btn = document.createElement('button');
+            btn.className = "w-full text-left bg-white/15 hover:bg-white/25 rounded-lg px-3 py-2 text-white flex items-center justify-between";
+            btn.innerHTML = `
+              <span class="truncate ${t.done ? 'line-through opacity-70' : ''}">${escapeHtml(t.title)}</span>
+              <span class="text-xs text-white/80">${new Date(t.due).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' })}</span>
+            `;
+            btn.addEventListener('click', () => { startEdit(t.id); scrollToForm(); });
+            list.appendChild(btn);
+          });
+        }
+
+        col.appendChild(list);
+        root.appendChild(col);
+      }
+    }
+    function startOfDay(d) { const x = new Date(d); x.setHours(0,0,0,0); return x; }
+
+    // Form
+    $('#taskForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const isEdit = !!$('#taskId').value;
+      const id = isEdit ? $('#taskId').value : uid();
+      const task = {
+        id,
+        title: $('#title').value.trim(),
+        due: $('#due').value ? new Date($('#due').value).toISOString() : null,
+        reminderMins: parseInt($('#reminder').value,10) || 0,
+        done: false,
+        reminderNextAt: null,
+        reminderDismissed: false,
+        createdAt: Date.now()
+      };
+      if (!task.title) return alert('Please enter a title');
+
+      if (isEdit) {
+        const idx = state.tasks.findIndex(t => t.id === id);
+        if (idx >= 0) {
+          // keep done and reminder state
+          task.done = state.tasks[idx].done;
+          task.reminderNextAt = state.tasks[idx].reminderNextAt;
+          task.reminderDismissed = state.tasks[idx].reminderDismissed;
+          task.createdAt = state.tasks[idx].createdAt;
+          state.tasks[idx] = task;
+        }
+      } else {
+        state.tasks.push(task);
+      }
+      persist();
+      resetForm();
+      render();
+    });
+
+    $('#resetBtn').addEventListener('click', resetForm);
+    $('#cancelEdit').addEventListener('click', resetForm);
+
+    function resetForm() {
+      $('#formTitle').textContent = 'Add Task';
+      $('#taskId').value = '';
+      $('#title').value = '';
+      $('#due').value = '';
+      $('#reminder').value = '0';
+      $('#cancelEdit').classList.add('hidden');
+      state.editingId = null;
+    }
+
+    function startEdit(id) {
+      const t = state.tasks.find(x => x.id === id);
+      if (!t) return;
+      state.editingId = id;
+      $('#formTitle').textContent = 'Edit Task';
+      $('#taskId').value = t.id;
+      $('#title').value = t.title || '';
+      $('#due').value = t.due ? toIsoLocal(new Date(t.due)) : '';
+      $('#reminder').value = String(t.reminderMins || 0);
+      $('#cancelEdit').classList.remove('hidden');
+    }
+
+    function scrollToForm() {
+      try { $('#taskForm').scrollIntoView({ behavior:'smooth', block:'center' }); } catch {}
+    }
+
+    // List actions (toggle/edit/delete)
+    $('#taskList').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const id = btn.dataset.id;
+      const idx = state.tasks.findIndex(t => t.id === id);
+      if (idx < 0) return;
+
+      const action = btn.dataset.action;
+      if (action === 'edit') startEdit(id);
+      if (action === 'delete') {
+        if (confirm('Delete this task?')) {
+          state.tasks.splice(idx,1);
+          persist(); render();
+        }
+      }
+    });
+    // Checkbox toggle
+    $('#taskList').addEventListener('change', (e) => {
+      const box = e.target.closest('input[type="checkbox"][data-action="toggle"]');
+      if (!box) return;
+      const id = box.dataset.id;
+      const t = state.tasks.find(x => x.id === id);
+      if (!t) return;
+      t.done = !!box.checked;
+      persist(); render();
+    });
+
+    // Filters
+    $$('.filter-btn').forEach(b => b.addEventListener('click', () => { state.filter = b.dataset.filter; render(); }));
+    function highlightFilter() {
+      $$('.filter-btn').forEach(b => {
+        const active = b.dataset.filter === state.filter;
+        b.classList.toggle('bg-cyan-400', active);
+        b.classList.toggle('text-slate-900', active);
+      });
+    }
+
+    // Reminders (simple)
+    function reminderTick() {
+      const now = Date.now();
+      for (const t of state.tasks) {
+        if (!t.due || (t.reminderMins||0) <= 0) continue;
+        if (t.done) continue;
+        if (t.reminderDismissed) continue;
+
+        const dueAt = new Date(t.due).getTime();
+        const firstAt = dueAt - (t.reminderMins * 60000);
+        const nextAt = t.reminderNextAt ?? firstAt;
+
+        if (now >= nextAt && now <= dueAt + 60*60000) {
+          showReminder(t);
+          t.reminderNextAt = null; // prevent instant repeat
+          persist();
+          break; // show one at a time
+        }
+      }
+    }
+    function showReminder(task) {
+      state.activeReminderId = task.id;
+      $('#reminderText').textContent = `Reminder: ${task.title}`;
+      $('#reminderSub').textContent = task.due ? `Due at ${new Date(task.due).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}` : 'Due soon';
+      $('#reminderBar').classList.remove('hidden');
+    }
+    function closeReminder() {
+      $('#reminderBar').classList.add('hidden');
+      state.activeReminderId = null;
+    }
+    $('#reminderDone').addEventListener('click', () => {
+      if (!state.activeReminderId) return closeReminder();
+      const t = state.tasks.find(x => x.id === state.activeReminderId);
+      if (t) { t.done = true; persist(); render(); }
+      closeReminder();
+    });
+    $('#reminderSnooze').addEventListener('click', () => {
+      if (!state.activeReminderId) return closeReminder();
+      const t = state.tasks.find(x => x.id === state.activeReminderId);
+      if (t) {
+        t.reminderNextAt = Date.now() + 5*60000; // 5 minutes
+        t.reminderDismissed = false;
+        persist();
+      }
+      closeReminder();
+    });
+    $('#reminderClose').addEventListener('click', () => {
+      if (state.activeReminderId) {
+        const t = state.tasks.find(x => x.id === state.activeReminderId);
+        if (t) { t.reminderDismissed = true; persist(); }
+      }
+      closeReminder();
+    });
+
+    // Clear All
+
+    $('#clearBtn').addEventListener('click', () => {
+      if (confirm('Clear all tasks?')) { state.tasks = []; persist(); render(); }
+    });
+
+    // Utils
+    function escapeHtml(s){return String(s).replace(/[&<>"']/g, m=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));}
+
+    // Init
+    function init() {
+      load();
+      render();
+      setInterval(reminderTick, 30*1000);
+      setTimeout(reminderTick, 800);
+    }
+    init();
+  </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9840e0e685d3a90b',t:'MTc1ODcwMjE5NC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
+
